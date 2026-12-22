@@ -1,3 +1,0 @@
-# Daftar foto kegiatan. Satu baris: namafile | keterangan
-# Contoh:
-# rapat-satu-data.jpg | Rapat koordinasi Satu Data Kota Palu
