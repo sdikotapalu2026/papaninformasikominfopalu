@@ -157,7 +157,7 @@ footer strong::before{content:"";width:.55em;height:.55em;border-radius:50%;back
 .slide.photo-slide{padding:0;justify-content:flex-end}
 .photo-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .photo-slide .cap{position:relative;color:#fff;padding:calc(var(--u)*8) calc(var(--u)*3.6) calc(var(--u)*5.2);background:linear-gradient(transparent,rgba(2,14,36,.92));font-size:calc(var(--u)*2.4);font-weight:800;line-height:1.2}
-.photo-slide .cap .tag{margin-bottom:calc(var(--u)*.8)}
+.photo-slide .cap .tag{margin-bottom:calc(var(--u)*.8);color:#8fdcff}
 .notes{display:grid;gap:calc(var(--u)*1)}
 .notes div{display:grid;grid-template-columns:calc(var(--u)*3.6) 1fr;gap:calc(var(--u)*1.2);align-items:center;font-size:calc(var(--u)*2);font-weight:700;background:var(--tile);box-shadow:var(--lift);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*1.1) calc(var(--u)*1.4)}
 .notes div span{width:calc(var(--u)*3.6);height:calc(var(--u)*3.6);border-radius:calc(var(--u)*.9);background:var(--cyan);color:#fff;display:grid;place-items:center;font-size:calc(var(--u)*1.6);font-weight:800}
@@ -275,11 +275,14 @@ const bars=rows=>`<div class="bars">${rows.map(r=>`<div class="bar${r[1]<60?" lo
 const tag=t=>`<span class="tag"><span>${esc(t)}</span></span>`;
 
 // ---------- Galeri (IndexedDB) ----------
-let photos=[],gIdx=0;const urls=new Map();
+let photos=[],remote=[],gIdx=0;const urls=new Map();
+// Foto dari folder "foto/" di server (mis. GitHub Pages): daftar di foto/daftar.txt, satu baris: namafile.jpg | keterangan
+async function loadRemote(){try{const r=await fetch("foto/daftar.txt",{cache:"no-store"});if(!r.ok)return;const t=await r.text();remote=t.split(/\r?\n/).map(l=>l.split("|").map(x=>x.trim())).filter(r=>r[0]&&!r[0].startsWith("#")&&/\.(jpe?g|png|webp|gif)$/i.test(r[0])).map((r,i)=>({id:"r"+i,src:"foto/"+encodeURIComponent(r[0]),caption:r[1]||""}))}catch(e){}}
+const gallery=()=>remote.concat(photos);
 const dbp=new Promise(res=>{try{const r=indexedDB.open("tvKantor",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 async function idb(mode,fn){const d=await dbp;if(!d)return null;return new Promise(r=>{try{const s=d.transaction("photos",mode).objectStore("photos"),q=fn(s);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}
 async function loadPhotos(){const all=await idb("readonly",s=>s.getAll());if(all)photos=all.sort((a,b)=>a.id-b.id);photos.forEach(p=>{if(!urls.has(p.id))urls.set(p.id,URL.createObjectURL(p.blob))})}
-const photoUrl=p=>urls.get(p.id)||"";
+const photoUrl=p=>p.src||urls.get(p.id)||"";
 
 // ---------- Ulang tahun ----------
 function birthdays(){
@@ -292,8 +295,8 @@ function birthdays(){
 let slides=[],cur=0,timer=null;
 const cakeSvg=`<svg class="cake" viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="30" width="44" height="24" rx="5" fill="#16b8f0"/><rect x="10" y="40" width="44" height="5" fill="#ffcc1f"/><rect x="6" y="52" width="52" height="5" rx="2.5" fill="#fff"/><rect x="21" y="18" width="4" height="12" rx="2" fill="#fff"/><rect x="30" y="18" width="4" height="12" rx="2" fill="#fff"/><rect x="39" y="18" width="4" height="12" rx="2" fill="#fff"/><circle cx="23" cy="14" r="2.6" fill="#ffcc1f"/><circle cx="32" cy="14" r="2.6" fill="#ffcc1f"/><circle cx="41" cy="14" r="2.6" fill="#ffcc1f"/></svg>`;
 function photoSlide(){
-  if(!photos.length)return null;
-  const p=photos[gIdx++%photos.length];
+  const g=gallery();if(!g.length)return null;
+  const p=g[gIdx++%g.length];
   return{cls:"photo-slide",dur:9000,html:`<img src="${photoUrl(p)}" alt=""><div class="cap">${tag("Galeri kegiatan")}<div>${esc(p.caption||"")}</div></div>`};
 }
 function buildSlides(){
@@ -313,11 +316,11 @@ function buildSlides(){
   const p1=photoSlide();if(p1)list.push(p1);
   if(iku.length)list.push({dur:14000,html:`${tag("Capaian IKU per triwulan · "+S.ikuYear)}<div class="iku"><div class="ik h"><span>Indikator</span><span class="v">TW I</span><span class="v">TW II</span><span class="v">TW III</span><span class="v">TW IV</span><span class="v">Target</span><span>Capaian terakhir</span></div>${iku.map(k=>`<div class="ik"><div class="n">${esc(k.n)}</div>${k.tw.map((v,i)=>`<span class="v ${!v?"no":i===k.li?"last":""}">${v?esc(v):"–"}</span>`).join("")}<span class="v">${esc(k.t)}<small style="display:block;color:var(--soft);font-weight:500;font-size:.75em">${esc(k.u)}</small></span><div class="p"><i><b style="width:${k.pc}%"></b></i><span>${k.pc}%</span></div></div>`).join("")}</div>`});
   list.push({dur:13000,html:`${tag("Maklumat pelayanan")}<div class="mak"><div class="quote">${esc(S.mak)}<small>Kepala Dinas Komunikasi, Informatika, Persandian dan Statistik Kota Palu</small></div><div><p style="font-weight:800;font-size:calc(var(--u)*1.6);margin-bottom:calc(var(--u)*.9)">Jam layanan</p><div class="hours">${hrs.map(r=>`<div class="${isToday(r[0])?"today":""}"><span>${esc(r[0])}</span><b>${esc(r[1]||"")}</b></div>`).join("")}</div></div></div>`});
-  const p2=photoSlide();if(p2&&photos.length>1)list.push(p2);
+  const p2=photoSlide();if(p2&&gallery().length>1)list.push(p2);
   const nt=S.notes.filter(Boolean).slice(0,5);
   if(nt.length)list.push({dur:12000,html:`${tag("Pengumuman")}<div class="notes">${nt.map((n,i)=>`<div><span>${i+1}</span>${esc(n)}</div>`).join("")}</div>`});
-  if(!photos.length)list.push({dur:9000,html:`${tag("Galeri kegiatan")}<h2>Foto kegiatan dinas akan tampil di sini</h2><p class="lead">Tekan E, buka tab Galeri foto, lalu unggah foto kegiatan.</p>`});
-  else{const p3=photoSlide();if(p3&&photos.length>2)list.push(p3)}
+  if(!gallery().length)list.push({dur:9000,html:`${tag("Galeri kegiatan")}<h2>Foto kegiatan dinas akan tampil di sini</h2><p class="lead">Unggah foto ke folder foto beserta daftar.txt, atau tekan E lalu buka tab Galeri foto.</p>`});
+  else{const p3=photoSlide();if(p3&&gallery().length>2)list.push(p3)}
   slides=list;cur=0;
   const st=$("stage");
   st.querySelectorAll(".slide").forEach(e=>e.remove());
@@ -326,7 +329,7 @@ function buildSlides(){
 }
 function show(i){
   clearTimeout(timer);
-  if(i>=slides.length){buildSlides();i=0}
+  if(i>=slides.length){buildSlides();i=0;loadRemote()}
   cur=(i+slides.length)%slides.length;
   const els=$("stage").querySelectorAll(".slide");
   els.forEach((e,k)=>e.classList.toggle("on",k===cur));
@@ -398,7 +401,7 @@ function shrink(file,max,cb,square){
 }
 $("fTPhoto").addEventListener("change",e=>{const f=e.target.files[0];if(f)shrink(f,420,c=>newPhoto=c.toDataURL("image/jpeg",.82),true)});
 function renderGal(){
-  $("galInfo").textContent=photos.length?`${photos.length} foto. Keterangan di bawah foto bisa diubah langsung.`:"Belum ada foto.";
+  $("galInfo").textContent=(photos.length?`${photos.length} foto di browser ini. Keterangan di bawah foto bisa diubah langsung.`:"Belum ada foto di browser ini.")+(remote.length?` Ditambah ${remote.length} foto dari folder foto di server.`:"");
   $("galList").innerHTML=photos.map(p=>`<div><img src="${photoUrl(p)}" alt=""><input type="text" data-id="${p.id}" value="${esc(p.caption||"")}" placeholder="Keterangan foto" aria-label="Keterangan foto"><button type="button" data-del="${p.id}">Hapus</button></div>`).join("");
 }
 $("fGal").addEventListener("change",e=>{
@@ -438,7 +441,7 @@ document.querySelector(".wrap").addEventListener("click",()=>{
 
 tick();setInterval(tick,1000);
 renderTeladan();renderQr();renderTicker();
-loadPhotos().finally(()=>{buildSlides();show(0)});
+Promise.all([loadPhotos(),loadRemote()]).finally(()=>{buildSlides();show(0)});
 }
 </script>
 </body>
